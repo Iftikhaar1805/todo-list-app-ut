@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do List Mahasiswa UT</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .mobile-container {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            min-height: 100vh;
+            position: relative;
+        }
+        header {
+            background-color: #007bff;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        h1 { margin: 0; font-size: 20px; }
+        .content { padding: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button.btn-save {
+            width: 100%;
+            background-color: #28a745;
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .task-list { margin-top: 20px; }
+        .task-card {
+            background: #fff;
+            border-left: 5px solid #007bff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+            padding: 15px;
+            position: relative;
+            border-radius: 4px;
+        }
+        .task-title { font-weight: bold; font-size: 16px; }
+        .task-meta { font-size: 12px; color: #666; margin-top: 5px; }
+        .btn-delete {
+            position: absolute;
+            right: 10px;
+            top: 15px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .btn-calendar {
+            display: inline-block;
+            margin-top: 10px;
+            text-decoration: none;
+            background: #f8f9fa;
+            color: #333;
+            border: 1px solid #ccc;
+            padding: 6px 10px;
+            border-radius: 3px;
+            font-size: 12px;
+            transition: background 0.3s;
+        }
+        .btn-calendar:hover {
+            background: #e9ecef;
+        }
+    </style>
+</head>
+<body>
+
+<div class="mobile-container">
+    <header>
+        <h1>To-Do List Mahasiswa UT</h1>
+        <p style="font-size: 12px; margin-top: 5px;">Kelola Tugas & Notifikasi</p>
+    </header>
+
+    <div class="content">
+        <div class="form-group">
+            <label>Judul Tugas</label>
+            <input type="text" id="judul" placeholder="Contoh: Tugas 1 Metode Penelitian">
+        </div>
+        <div class="form-group">
+            <label>Mata Kuliah</label>
+            <input type="text" id="matkul" placeholder="Contoh: MSIM4312">
+        </div>
+        <div class="form-group">
+            <label>Tanggal & Jam Deadline</label>
+            <input type="datetime-local" id="deadline">
+        </div>
+        <button class="btn-save" onclick="tambahTugas()">+ Simpan Tugas</button>
+
+        <hr style="margin: 25px 0; border: 0; border-top: 1px solid #eee;">
+
+        <h3>Daftar Tugas Anda:</h3>
+        <div id="list-tugas" class="task-list"></div>
+    </div>
+</div>
+
+<script>
+    if ("Notification" in window) {
+        Notification.requestPermission();
+    }
+
+    function loadTugas() {
+        const listTugas = JSON.parse(localStorage.getItem('tugasMahasiswaUT')) || [];
+        const container = document.getElementById('list-tugas');
+        container.innerHTML = '';
+
+        listTugas.forEach((tugas, index) => {
+            const dateObj = new Date(tugas.deadline);
+            const dateStr = dateObj.toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+            
+            const isoStart = dateObj.toISOString().replace(/-|:|\.\d\d\d/g,""); 
+            const calendarLink = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(tugas.judul)}&details=${encodeURIComponent("Matkul: " + tugas.matkul)}&dates=${isoStart}/${isoStart}`;
+
+            const card = `
+                <div class="task-card">
+                    <div class="task-title">${tugas.judul}</div>
+                    <div class="task-meta">Matkul: ${tugas.matkul}</div>
+                    <div class="task-meta" style="color:red;">Deadline: ${dateStr}</div>
+                    
+                    <a href="${calendarLink}" target="_blank" class="btn-calendar">
+                        📅 Pasang Alarm di HP
+                    </a>
+
+                    <button class="btn-delete" onclick="hapusTugas(${index})">Hapus</button>
+                </div>
+            `;
+            container.innerHTML += card;
+        });
+    }
+
+    function tambahTugas() {
+        const judul = document.getElementById('judul').value;
+        const matkul = document.getElementById('matkul').value;
+        const deadline = document.getElementById('deadline').value;
+
+        if (judul === '' || deadline === '') {
+            alert("Harap isi Judul dan Deadline!");
+            return;
+        }
+
+        const tugasBaru = {
+            judul: judul,
+            matkul: matkul,
+            deadline: deadline,
+            notified: false
+        };
+
+        const listTugas = JSON.parse(localStorage.getItem('tugasMahasiswaUT')) || [];
+        listTugas.push(tugasBaru);
+        localStorage.setItem('tugasMahasiswaUT', JSON.stringify(listTugas));
+
+        document.getElementById('judul').value = '';
+        document.getElementById('matkul').value = '';
+        loadTugas();
+        alert("Tugas Berhasil Disimpan! Jangan lupa klik tombol Alarm HP!");
+    }
+
+    function hapusTugas(index) {
+        const listTugas = JSON.parse(localStorage.getItem('tugasMahasiswaUT')) || [];
+        listTugas.splice(index, 1);
+        localStorage.setItem('tugasMahasiswaUT', JSON.stringify(listTugas));
+        loadTugas();
+    }
+
+    setInterval(() => {
+        const listTugas = JSON.parse(localStorage.getItem('tugasMahasiswaUT')) || [];
+        const sekarang = new Date();
+        let adaUpdate = false;
+
+        listTugas.forEach(tugas => {
+            const waktuDeadline = new Date(tugas.deadline);
+            
+            if (sekarang >= waktuDeadline && !tugas.notified) {
+                tampilkanNotifikasi(tugas.judul);
+                tugas.notified = true; 
+                adaUpdate = true;
+            }
+        });
+
+        if (adaUpdate) {
+            localStorage.setItem('tugasMahasiswaUT', JSON.stringify(listTugas));
+        }
+
+    }, 10000);
+
+    function tampilkanNotifikasi(judulTugas) {
+        if (!("Notification" in window)) {
+            alert("Deadline Tiba: " + judulTugas);
+        } else if (Notification.permission === "granted") {
+            new Notification("PENGINGAT TUGAS!", {
+                body: "Waktu Deadline Tugas: " + judulTugas + " telah tiba. Segera kumpulkan!",
+                icon: "https://via.placeholder.com/128/ff0000/ffffff?text=!"
+            });
+        } else {
+            alert("Deadline Tiba: " + judulTugas);
+        }
+    }
+
+    loadTugas();
+</script>
+
+</body>
+</html>
